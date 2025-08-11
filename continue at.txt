@@ -1,0 +1,3 @@
+pdf van het boek, hoofdstuk 6: Using advanced statement window functions
+
+hoofdstuk 6 en 7 doen, daarna deze: https://en.wikibooks.org/wiki/Data_Management_in_Bioinformatics
