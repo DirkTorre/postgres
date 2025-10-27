@@ -22,6 +22,209 @@
 - upsert
 - insert
 - windows functions: https://www.geeksforgeeks.org/postgresql/postgre-window-functions/
+- string_agg(<column>,'<seperator>')
+	collapses grouped rows on the specified column with a specified seperator.
+- row_to_json(table):
+	transforms table to json/nosql formal
+
+### create your own functions
+
+```sql
+CREATE FUNCTION function_name(p1 type, p2 type,p3 type, ....., pn type)
+RETURNS type AS
+BEGIN
+-- function logic
+END;
+LANGUAGE language_name
+```
+
+example:
+
+```sql
+-- define function
+CREATE OR REPLACE FUNCTION delete_posts(p_title text) RETURNS setof integer as
+$$
+DELETE FROM forum.posts
+WHERE title=p_title
+RETURNING pk;
+$$
+LANGUAGE SQL;
+
+--execute fucntion
+select delete_posts('A view of  Data types in C++');
+```
+
+It's also possible to let a fuction return a value/table like this
+
+```sql
+CREATE OR REPLACE FUNCTION delete_posts_table (p_title text)
+RETURNS table (ret_key integer, ret_title text) AS
+$$
+	DELETE FROM forum.posts
+	WHERE title=p_title
+	RETURNING pk, title
+$$
+LANGUAGE SQL;
+
+-- dummy insert
+INSERT INTO forum.posts(title, author, category) values ('My new post', 1,1);
+
+-- call function that returns a table of deleted values
+select * from delete_posts_table('My new post');
+```
+
+
+#### multiple inputs
+
+```sql
+create or replace function my_sum_mul(in x integer,in y integer, out w integer, out z integer) as
+$BODY$
+BEGIN
+	z := x+y;
+	w := x*y;
+END;
+$BODY$
+language 'plpgsql';
+
+select * from my_sum_mul(2, 3);
+```
+
+
+
+### windows functions
+
+unbound preceiding is the first row (that's what the unbounded keyword does). so woth each step in the loop it takes al the ellements from the first till the current one in the loop.
+preceiding takes a number before it's keyword to show what the frame is.
+
+you can use preceiding to get every row before the current one, and following to get all rows after the current one.
+
+```sql
+WINDOW w as (order BY x ROWS between unbounded preceding and current row);
+```
+
+##  conditional statements
+
+### if  and else if
+
+```sql
+create or replace function my_check(x integer default 0, y integer default 0)
+returns text as
+$body$
+BEGIN
+	if x > y THEN
+		return 'first parameter is greater than second parameter';
+	elsif x < y THEN
+		return 'second parameter is greater than first parameter';
+	else
+		return 'the parameters are equal';
+	end if;
+END;
+$body$
+language 'plpgsql';
+
+select my_check(1,2);
+```
+
+### case statement
+
+#### simple case
+
+```sql
+create or replace function my_check_value(x integer default 0)
+returns text as
+$body$
+BEGIN
+	CASE x
+	WHEN 1 THEN return 'value = 1';
+	WHEN 2 THEN return 'value = 2';
+	ELSE return 'value >= 3';
+	END CASE;
+END;
+$body$
+language 'plpgsql';
+
+select my_check_value(6);
+```
+
+#### searched case statement
+
+```sql
+create or REPLACE function my_check_case(x integer default 0, y integer default 0) returns text as
+$body$
+begin
+	case
+		when x > y
+			then return 'first higher';
+		when x < y
+			then return 'second higher';
+	else
+		return 'parameters are equal';
+	end case;
+end;
+$body$
+LANGUAGE 'plpgsql';
+
+SELECT my_check_case(1,2);
+```
+
+## loops
+
+### for loop
+
+```sql
+create type my_ret_type as (
+	id integer,
+	title text,
+	record_data hstore
+);
+
+CREATE OR REPLACE FUNCTION my_first_fun (p_id integer) returns
+setof my_ret_type as
+$$
+DECLARE
+	rw forum.posts%ROWTYPE; -- declare a rowtype;
+	ret my_ret_type;
+BEGIN
+	for rw in select * from forum.posts where pk=p_id loop
+		ret.id := rw.pk;
+		ret.title := rw.title;
+		ret.record_data := hstore(ARRAY['title',rw.title,'Title and Content',format('%s %s',rw.title,rw.content)]);
+		return next ret;
+	end loop;
+return;
+END;
+$$
+language 'plpgsql';
+
+select * from my_first_fun(3);
+```
+
+You can replace `rw forum.posts%ROWTYPE;` with `rw record;`. a record is a row in the table.
+
+### exceptions
+
+This exception does not work, i dont know why.
+
+```sql
+CREATE OR REPLACE FUNCTION my_second_except (x real, y real)
+	returns real as
+$$
+DECLARE
+	ret real;
+BEGIN
+	ret := x / y;
+	return ret;
+EXCEPTION
+	WHEN division_by_zero THEN
+		RAISE INFO 'DIVISION BY ZERO';
+		RAISE INFO 'Error % %', SQLSTATE, SQLERRM;
+		RETURN 0;
+END;
+$$
+language 'plpgsql' ;
+
+select my_second_except(4,0);
+```
 
 ## insert data
 
@@ -51,6 +254,7 @@ alter table forum.posts add likes integer default 0;
 
 a way of saving a query for later use, very handy.
 here is some code that uses a CTE:
+
 ```sql
 drop table if exists t_posts;
 drop table if exists delete_posts;
@@ -91,46 +295,64 @@ select * from inserted_posts;
 ### recursion
 
 you can use CTE's to do recursion, but watch out for infinite loops
-```sql
-insert into forum.tags (tag,parent) values ('PostgreSQL',1);
-select * from forum.tags order by pk;
 
-with recursive tags_tree as (
-	select tag, pk, 1 as level
-	from forum.tags
-	where parent is null
-	union
-	select tt.tag|| ' -> ' || ct.tag, ct.pk, tt.level + 1
-	from forum.tags ct
-	join tags_tree tt on tt.pk = ct.parent
-)
-select * from tags_tree order by level;
+```sql
+INSERT INTO forum.tags (tag, parent)
+VALUES ('PostgreSQL', 1);
+
+SELECT *
+FROM forum.tags
+ORDER BY pk;
+
+WITH recursive tags_tree
+AS (
+	SELECT tag, pk, 1 AS LEVEL
+	FROM forum.tags
+	WHERE parent IS NULL
+
+	UNION
+
+	SELECT tt.tag || ' -> ' || ct.tag, ct.pk, tt.LEVEL + 1
+	FROM forum.tags ct
+	JOIN tags_tree tt ON tt.pk = ct.parent
+	)
+SELECT *
+FROM tags_tree
+ORDER BY LEVEL;
 ```
 
 ## tips
 
 Create new empty table from existing table
+
 ```sql
 create table new_catergories as select * from categories limit 0;
 ```
 
 use all columns for a join:
+
 ```sql
-select c.pk,c.title,p.pk,p.category,p.title from categories c,posts p where c.pk=p.category;
+select c.pk,c.title,p.pk,p.category,p.title
+from categories c,posts p
+where c.pk=p.category;
 ```
 
 create a temp table
+
 ```sql
 create temp table <query>
 ```
 
 you can create a temp table based on another table with this:
+
 ```sql
 create temp table t_categories as 
-select * from forum.categories limit 0;
+select *
+from forum.categories limit 0;
 ```
 
 combine rows into one row: this removes duplicates, to keep duplicates use UNION ALL
+
 ```sql
 select tag as datalist from forum.tags
 union
@@ -140,12 +362,67 @@ select title as datalist from forum.categories
 ### Carthesian product
 
 creating Carthesian product (combinations of all rows) of two tables
+
 ```sql
-select c.pk, c.title, p.pk, p.category, p.title from categories c, posts p;
+select c.pk, c.title, p.pk, p.category, p.title
+from categories c, posts p;
 ```
 
 can also be done using `cross join`
+
 ```sql
-select c.pk,c.title,p.pk,p.category,p.title from categories c CROSS JOIN posts p;
+select c.pk,c.title,p.pk,p.category,p.title
+from categories c
+CROSS JOIN posts p;
 ```
 
+## converting data
+
+```sql
+select 1.123456789::int4 as my_field;
+```
+
+## creating databases
+
+### data types
+
+#### numeric
+
+- integer (4 byte)
+- bigint (8 byte)
+- real (4 byte precision (6 decimals))
+- double (8 byte precision (15 decimals))
+- numeric (custom precision and scale): no rounding issues, best for money and scientific calculations
+
+#### character
+
+- char(n): fixed length
+- varchar(n): variable length with limit
+- text/varchar: unlimited
+
+#### hstore
+
+Pretty much a dictonary in the SQL way.
+
+```sql
+select p.pk,p.title,hstore(array['username',u.username,'category',c.title]) as options
+```
+
+selecting form it goes like this:
+
+```sql
+SELECT *
+FROM forum.posts_options
+WHERE options->'category'='Database';
+```
+
+### creating tables
+
+make sure to add the table to the right schema, like this:
+
+```sql
+create table forum.new_tags (
+	pk integer not null primary key,
+	tag char(10)
+);
+```
