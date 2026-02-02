@@ -89,7 +89,10 @@ language 'plpgsql';
 select * from my_sum_mul(2, 3);
 ```
 
+### volatility of functions
 
+fucntions can be made https://www.postgresql.org/docs/current/
+xfunc-volatility.html
 
 ### windows functions
 

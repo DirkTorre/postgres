@@ -1,4 +1,4 @@
 
-sql hoofdstuk 7: exploring fucntions : loop statements : The record type
+chapter 8
 
 https://en.wikibooks.org/wiki/Data_Management_in_Bioinformatics of een database maken van iets anders (bio info data)

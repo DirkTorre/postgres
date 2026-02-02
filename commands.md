@@ -12,11 +12,23 @@ bash run-pg-docker.sh <name of folder>
 
 The easier way to get the databasse running is by installing postgres locally and just run bash and sql scripts provided in the docker image folders.
 
+standard database:
 ```bash
-sudo -u postgres psql -f /chapter_06/init/002-forum-database.sql
-// or
-sudo -u postgres psql -f /chapter_06/init/002-forum-database.sql
+sudo -u postgres psql -f Learn-PostgreSQL-Second-Edition/setup/002-forum-database.sql
 ```
+
+database based on chapter:
+```bash
+sudo -u postgres psql -f Learn-PostgreSQL-Second-Edition/docker-images/chapter_08/init/002-forum-database.sql 
+```
+
+sometimes it is needed to execute a second script
+
+```bash
+sudo -u postgres psql -f Learn-PostgreSQL-Second-Edition/docker-images/chapter_08/init/003-chapter8-add.sql
+```
+
+to make roles:
 
 ```bash
 cd setup
@@ -35,7 +47,10 @@ alter user postgres with password 'postgres';
 \q
 ```
 
-Make sure to log in as forum.
+
+If you log in as postgres you need to specify the database with every query, which is annoying 
+example: select * from forum.categories.
+Toi counter this: log in as forum with password 'LearnPostgreSQL'.
 
 ## connect via terminal
 
@@ -80,5 +95,5 @@ listing things in psql:
 
 - databases: `\l+`
 - users: `\du`
-- yables: `\dt`
+- tables: `\dt`
 - groups connected to users: `\drg`
