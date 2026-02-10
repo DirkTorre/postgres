@@ -1,4 +1,4 @@
-
-chapter 8
+page 271
+chapter 9: Partitioning
 
 https://en.wikibooks.org/wiki/Data_Management_in_Bioinformatics of een database maken van iets anders (bio info data)

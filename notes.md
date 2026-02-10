@@ -429,3 +429,124 @@ create table forum.new_tags (
 	tag char(10)
 );
 ```
+
+
+## Rules
+
+Rules execute a command when the database get's altered in a defined way.
+new and old data can be compared with the new and old keywords.
+
+
+### Also option
+
+This rule copies new tags that are inserted and that start with an o into the o_tags table.
+
+```sql
+create or replace rule r_tags1
+as on INSERT to tags
+where NEW.tag ilike 'O%' DO ALSO
+insert into O_tags(pk,tag,parent) values (NEW.pk,NEW.tag,NEW.parent);
+```
+
+### Instead Of option
+
+This rule executes an event instead of a occuring event.
+
+```sql
+create or replace rule r_tags2
+as on INSERT to tags
+where NEW.tag ilike 'f%'
+DO INSTEAD insert into f_tags(pk,tag,parent)values (NEW.pk,NEW.tag,NEW.parent);
+```
+
+### Instead Do Nothing option
+
+This rule nullifies a defined event.
+In this example, tags that start with an r will never be added to the tags table.
+
+```sql
+create or replace rule r_tags3
+as on INSERT to tags
+where NEW.tag ilike 'r%'
+DO INSTEAD NOTHING;
+```
+
+### insert rules
+
+when a new record get's added, insert the same record somewhere else.
+
+```sql
+create table new_a_tags as select * from tags limit 0;
+alter table new_a_tags alter pk set not null;
+alter table new_a_tags add constraint new_a_tags_pk primary key (pk);
+
+create or replace rule r_new_tags_insert_a
+as on insert to new_tags
+where new.tag ilike 'a%'
+do also
+insert into new_a_tags(pk,tag,parent)
+values (new.pk,new.tag,new.parent);
+```
+
+### delete rules
+
+when a record get's deleted, do something.
+
+```sql
+create or replace rule r_new_tags_delete_a as
+on delete to new_tags
+where old.tag like 'a%'
+do also delete
+from new_a_tags
+where pk=old.pk;
+```
+
+### update rules
+
+when something in new_tags get's updated,
+the old record get's removed and the updated record get's added.
+this triggers the insert and delete rules made earlier.
+
+```sql
+CREATE OR REPLACE FUNCTION MOVE_RECORD (
+	P_PK INTEGER,
+	P_TAG TEXT,
+	P_PARENT INTEGER,
+	P_OLD_PK INTEGER,
+	P_OLD_TAG TEXT
+) RETURNS VOID LANGUAGE PLPGSQL AS $$
+BEGIN
+if left(lower(p_tag),1) in ('a','b') THEN
+delete from new_tags where pk = p_old_pk;
+insert into new_tags values(p_pk,p_tag,p_parent);
+end if;
+END;
+$$;
+
+CREATE OR REPLACE RULE R_NEW_TAGS_UPDATE_A AS ON UPDATE TO NEW_TAGS DO ALSO
+SELECT
+	MOVE_RECORD (NEW.PK, NEW.TAG, NEW.PARENT, OLD.PK, OLD.TAG);
+
+update new_tags set tag='alpine linux' where tag='linux';
+
+update new_tags set tag='bsd unix' where tag='alpine linux';
+```
+
+### triggers
+
+```sql
+CREATE OR REPLACE FUNCTION function_name RETURNS trigger as
+$$
+DECLARE
+....
+BEGIN
+	....
+	RETURN
+END;
+$$
+LANGUAGE 'plpgsql';
+```
+
+#### event triggers
+
+when the structure of the table gets altered.
