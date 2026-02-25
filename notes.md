@@ -550,3 +550,138 @@ LANGUAGE 'plpgsql';
 #### event triggers
 
 when the structure of the table gets altered.
+
+## partitioning
+
+just like with classes, you can inherit a table.
+```sql
+create table table_b () inherits (table_a);
+```
+
+If table B inherrits table A, table A has access to the elements of table B.
+whuuuuuuuuu
+operations on records that are shared between the two tables, will have an effect in both tables.
+(because it's pointing to the same data).
+
+Deletion of linked tables can be done like this: `drop table table_a cascade;`
+
+### list partitioning
+If you create a list partition, you have to create the partitions for that table AND define which items the should take:
+
+```sql
+CREATE TABLE part_tags (
+pk SERIAL NOT NULL ,
+level INTEGER NOT NULL DEFAULT 0,
+tag VARCHAR (255) NOT NULL,
+primary key (pk,level) -- don't forget to add your partitioning column to the primary key.
+)
+PARTITION BY LIST (level); -- the important part
+
+-- partition for records with level 0
+CREATE TABLE part_tags_level_0 
+PARTITION OF part_tags FOR VALUES IN (0);
+
+-- partition for records with level 1
+CREATE TABLE part_tags_level_1 
+PARTITION OF part_tags FOR VALUES IN (1);
+ 
+-- etc for more partitons
+```
+
+changes to the parent table will automatically refelct in the child partition tables.
+
+### range partitioning
+
+Mostly the same code as list partitioning, but you define a range.
+
+```sql
+-- creating the partitioned table
+CREATE TABLE part_tags (
+pk serial NOT NULL,
+ins_date date not null default now()::date,
+tag VARCHAR (255) NOT NULL,
+level INTEGER NOT NULL DEFAULT 0,
+primary key (pk,ins_date)
+)
+PARTITION BY RANGE (ins_date);
+
+-- define the partitions, notice the FROM ... TO ...
+CREATE TABLE part_tags_date_01_2023 PARTITION OF part_tags
+FOR VALUES FROM ('2023-01-01') TO ('2023-01-31');
+CREATE TABLE part_tags_date_02_2023 PARTITION OF part_tags
+FOR VALUES FROM ('2023-02-01') TO ('2023-02-28');
+```
+
+Do you need to predefine this? 
+
+you can also detach existing partitons
+```sql
+ALTER TABLE part_tags DETACH PARTITION part_tags_date_05_2023 ;
+```
+
+### hash partitioning
+
+This is a nice way to create even partitions, when you don't have a good value to partition on.
+
+```sql
+CREATE TABLE measurements (
+  id int8 PRIMARY KEY,
+  value float8 NOT NULL,
+  date timestamptz NOT NULL
+) PARTITION BY HASH (id);
+
+CREATE TABLE measurements_1 PARTITION OF measurements
+FOR VALUES WITH (MODULUS 3, REMAINDER 0);
+
+CREATE TABLE measurements_2 PARTITION OF measurements
+FOR VALUES WITH (MODULUS 3, REMAINDER 1);
+
+CREATE TABLE measurements_3 PARTITION OF measurements
+FOR VALUES WITH (MODULUS 3, REMAINDER 2);
+```
+
+### default partitioning
+
+If a new value does not belong in any of the partitions made, you can let it go to the default partition.
+
+```sql
+CREATE TABLE part_tags_default PARTITION OF part_tags default;
+```
+
+### partitioning and tablespaces
+
+You can define where the partition will be stored.
+You can use tablespaces to store data across different disks.
+
+```sql
+-- create tablespaces
+create tablespace ts_a location '/data/tablespaces/ts_a';
+create tablespace ts_b location '/data/tablespaces/ts_b';
+
+-- assign ownership to postgres user
+ alter tablespace ts_a owner to forum ;
+ alter tablespace ts_b owner to forum ;
+
+-- create the table (code not shown)
+-- create partitions
+CREATE TABLE tablespace_part_tags_date_2022 PARTITION OF
+tablespace_part_tags FOR VALUES FROM ('2021-01-01') TO ('2022-12-31')
+TABLESPACE ts_a;
+```
+
+in postgres verion 19 it is also possible to merge and split partitions.
+
+partitions can be indexed by partitioning the normal table.
+
+
+it's also possible to make subpartitions. This uses the same synthax as when making a partition.
+
+## proceidures
+
+a fucntion returns a result.
+a proceidure does not, it just executes something.
+
+# indexing
+
+it's faster to first load all the data and then create an index.
+speeding up indexing can be done with: `CREATE INDEX CONCURRENTLY`.

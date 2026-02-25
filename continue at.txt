@@ -1,4 +1,16 @@
-page 271
-chapter 9: Partitioning
+page 307
+chapter 10
+
+meer info dan het boek:
+https://www.rockdata.net/tutorial/toc/
 
 https://en.wikibooks.org/wiki/Data_Management_in_Bioinformatics of een database maken van iets anders (bio info data)
+
+gedaan:
+H 1 t/m 9
+
+todo:
+- H 10 en H 15
+- imdb database aanpassen updaten
+- H 11 t/m H 14
+- H 16 t/m 19
